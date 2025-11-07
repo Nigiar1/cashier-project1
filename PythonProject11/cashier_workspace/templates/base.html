@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}АРМ Кассира{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .navbar-brand {
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+
+        .receipt-item {
+            border-bottom: 1px solid #eee;
+            padding: 10px 0;
+        }
+
+        .total-section {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #dee2e6;
+        }
+
+        .card {
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+            border: 1px solid rgba(0, 0, 0, 0.125);
+            margin-bottom: 1rem;
+        }
+
+        .card-header {
+            background-color: #f8f9fa;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.125);
+            font-weight: 600;
+        }
+
+        .table th {
+            border-top: none;
+            font-weight: 600;
+            background-color: #f8f9fa;
+        }
+
+        .badge {
+            font-size: 0.75em;
+        }
+
+        .navbar-nav .nav-link {
+            font-weight: 500;
+            padding: 0.5rem 1rem;
+            border-radius: 0.25rem;
+            transition: all 0.2s;
+        }
+
+        .navbar-nav .nav-link:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .btn {
+            border-radius: 0.375rem;
+            font-weight: 500;
+        }
+
+        .alert {
+            border: none;
+            border-radius: 0.5rem;
+        }
+
+        .form-control, .form-select {
+            border-radius: 0.375rem;
+        }
+
+        .list-group-item {
+            border-radius: 0.375rem !important;
+            margin-bottom: 0.5rem;
+            border: 1px solid rgba(0, 0, 0, 0.125);
+            transition: all 0.2s;
+        }
+
+        .list-group-item:hover {
+            background-color: #f8f9fa;
+            transform: translateY(-1px);
+        }
+
+        .input-group-sm {
+            border-radius: 0.375rem;
+        }
+
+        /* Стили для статусов товаров */
+        .text-warning {
+            color: #fd7e14 !important;
+        }
+
+        .text-danger {
+            color: #dc3545 !important;
+        }
+
+        .text-success {
+            color: #198754 !important;
+        }
+
+        /* Анимации */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        /* Responsive improvements */
+        @media (max-width: 768px) {
+            .navbar-brand {
+                font-size: 1.2rem;
+            }
+
+            .card-body {
+                padding: 1rem;
+            }
+
+            .table-responsive {
+                font-size: 0.875rem;
+            }
+        }
+
+        /* Custom colors for payment methods */
+        .form-check-input:checked[value="CASH"] {
+            background-color: #198754;
+            border-color: #198754;
+        }
+
+        .form-check-input:checked[value="CARD"] {
+            background-color: #0d6efd;
+            border-color: #0d6efd;
+        }
+
+        .form-check-input:checked[value="MIXED"] {
+            background-color: #6f42c1;
+            border-color: #6f42c1;
+        }
+
+        /* Loading states */
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Search results styling */
+        #search-results .card {
+            border: 1px solid #dee2e6;
+            transition: all 0.2s;
+        }
+
+        #search-results .card:hover {
+            border-color: #0d6efd;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        }
+
+        /* Receipt items styling */
+        #receipt-items .receipt-item {
+            transition: all 0.2s;
+        }
+
+        #receipt-items .receipt-item:hover {
+            background-color: #f8f9fa;
+            border-radius: 0.375rem;
+            padding-left: 10px;
+            padding-right: 10px;
+        }
+
+        /* Badge variants */
+        .bg-success { background-color: #198754 !important; }
+        .bg-warning { background-color: #fd7e14 !important; }
+        .bg-danger { background-color: #dc3545 !important; }
+        .bg-info { background-color: #0dcaf0 !important; }
+
+        /* Navigation active state */
+        .navbar-nav .nav-link.active {
+            background-color: rgba(255, 255, 255, 0.2);
+            font-weight: 600;
+        }
+
+        /* Уведомления о низких остатках */
+        .low-stock-notification {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Main Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="{% url 'main:index' %}">
+                🎯 АРМ Кассира - Торговый зал
+            </a>
+
+            {% if user.is_authenticated %}
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <div class="navbar-nav ms-auto">
+                    {% if user.is_staff and low_stock_products %}
+                    <span class="navbar-text me-2 low-stock-notification">
+                        ⚠️ {{ low_stock_products.count }} товаров с низким остатком
+                    </span>
+                    {% endif %}
+                    <span class="navbar-text me-3">
+                        👤 {{ user.get_full_name|default:user.username }}
+                    </span>
+                    <a class="nav-link" href="{% url 'accounts:logout' %}">
+                        🚪 Выход
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </nav>
+
+    <!-- Secondary Navigation -->
+    {% if user.is_authenticated %}
+    <nav class="navbar navbar-expand-lg navbar-light bg-light border-bottom">
+        <div class="container">
+            <div class="navbar-nav">
+                <a class="nav-link {% if request.resolver_match.url_name == 'index' %}active{% endif %}"
+                   href="{% url 'main:index' %}">
+                    🏠 Продажи
+                </a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'product_list' %}active{% endif %}"
+                   href="{% url 'main:product_list' %}">
+                    📦 Товары
+                </a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
+                   href="{% url 'main:dashboard' %}">
+                    📊 Дашборд
+                </a>
+                <a class="nav-link {% if request.resolver_match.url_name == 'reports' %}active{% endif %}"
+                   href="{% url 'main:reports' %}">
+                    📈 Отчеты
+                </a>
+                {% if user.is_staff %}
+                <a class="nav-link {% if request.resolver_match.url_name == 'returns' %}active{% endif %}"
+                   href="{% url 'main:returns' %}">
+                    🔄 Возвраты
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+    {% endif %}
+
+    <!-- Main Content -->
+    <div class="container mt-4">
+        {% block content %}
+        <!-- Content will be injected here from child templates -->
+        {% endblock %}
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-light mt-5 py-4">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <h6>АРМ Кассира Торгового Зала</h6>
+                    <p class="mb-0 small">Автоматизированное рабочее место для эффективной работы кассира</p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <p class="mb-0 small">
+                        {% if user.is_authenticated %}
+                        Вы вошли как: <strong>{{ user.username }}</strong> |
+                        {% endif %}
+                        Django + SQLite
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Additional JavaScript -->
+    <script>
+        // Auto-dismiss alerts after 5 seconds
+        document.addEventListener('DOMContentLoaded', function() {
+            const alerts = document.querySelectorAll('.alert-dismissible');
+            alerts.forEach(function(alert) {
+                setTimeout(function() {
+                    if (alert && alert.querySelector('.btn-close')) {
+                        alert.querySelector('.btn-close').click();
+                    }
+                }, 5000);
+            });
+
+            // Add active class to current page in navigation
+            const currentPath = window.location.pathname;
+            document.querySelectorAll('.navbar-nav .nav-link').forEach(link => {
+                if (link.getAttribute('href') === currentPath) {
+                    link.classList.add('active');
+                }
+            });
+
+            // Горячие клавиши
+            document.addEventListener('keydown', function(e) {
+                // Ctrl+Enter - провести продажу
+                if (e.ctrlKey && e.key === 'Enter') {
+                    const processBtn = document.getElementById('process-sale');
+                    if (processBtn && !processBtn.disabled) {
+                        processBtn.click();
+                    }
+                }
+                // Escape - очистить чек
+                if (e.key === 'Escape') {
+                    const clearBtn = document.getElementById('clear-receipt');
+                    if (clearBtn) {
+                        clearBtn.click();
+                    }
+                }
+            });
+        });
+
+        // Utility function for showing loading states
+        function setLoading(button, isLoading) {
+            if (isLoading) {
+                button.disabled = true;
+                button.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Загрузка...';
+            } else {
+                button.disabled = false;
+                button.innerHTML = button.getAttribute('data-original-text');
+            }
+        }
+    </script>
+
+    {% block scripts %}
+    <!-- Child template scripts will be injected here -->
+    {% endblock %}
+</body>
+</html>

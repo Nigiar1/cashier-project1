@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+
+{% block title %}Отчеты{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>📊 Отчеты</h2>
+
+        <!-- Статистика за сегодня -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card text-white bg-primary">
+                    <div class="card-body">
+                        <h5 class="card-title">💰 Продажи за сегодня</h5>
+                        <h2>{{ today_total }} руб.</h2>
+                        <p class="card-text">{{ today_count }} чеков</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card text-white bg-success">
+                    <div class="card-body">
+                        <h5 class="card-title">📈 Активность</h5>
+                        <p class="card-text">Статистика продаж за последние 7 дней</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Популярные товары -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>🔥 Популярные товары</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Товар</th>
+                                <th>Продано шт.</th>
+                                <th>Выручка</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for product in popular_products %}
+                            <tr>
+                                <td>{{ product.product__name }}</td>
+                                <td>{{ product.total_sold }}</td>
+                                <td>{{ product.total_revenue }} руб.</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="3" class="text-muted">Нет данных о продажах</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Детальный отчет -->
+        <div class="card">
+            <div class="card-header">
+                <h5>📋 Детальный отчет по продажам</h5>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-3">
+                        <label for="start-date" class="form-label">С:</label>
+                        <input type="date" class="form-control" id="start-date">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="end-date" class="form-label">По:</label>
+                        <input type="date" class="form-control" id="end-date">
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button id="generate-report" class="btn btn-primary">Сформировать отчет</button>
+                    </div>
+                </div>
+
+                <div id="report-results" class="mt-3">
+                    <div class="text-muted">Выберите период для формирования отчета</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('generate-report').addEventListener('click', function() {
+    const startDate = document.getElementById('start-date').value;
+    const endDate = document.getElementById('end-date').value;
+
+    let url = '/sales-report/';
+    const params = new URLSearchParams();
+
+    if (startDate) params.append('start_date', startDate);
+    if (endDate) params.append('end_date', endDate);
+
+    if (params.toString()) {
+        url += '?' + params.toString();
+    }
+
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            const resultsDiv = document.getElementById('report-results');
+
+            if (data.length === 0) {
+                resultsDiv.innerHTML = '<div class="text-muted">Нет данных за выбранный период</div>';
+                return;
+            }
+
+            let totalAmount = 0;
+            let html = `
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>№ чека</th>
+                                <th>Дата и время</th>
+                                <th>Кассир</th>
+                                <th>Кол-во позиций</th>
+                                <th>Сумма</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            data.forEach(sale => {
+                totalAmount += parseFloat(sale.total_amount);
+                html += `
+                    <tr>
+                        <td>${sale.id}</td>
+                        <td>${sale.date}</td>
+                        <td>${sale.cashier}</td>
+                        <td>${sale.items_count}</td>
+                        <td>${parseFloat(sale.total_amount).toFixed(2)} руб.</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-primary">
+                                <td colspan="4"><strong>Общая сумма:</strong></td>
+                                <td><strong>${totalAmount.toFixed(2)} руб.</strong></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            `;
+
+            resultsDiv.innerHTML = html;
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('report-results').innerHTML =
+                '<div class="alert alert-danger">Ошибка при загрузке отчета</div>';
+        });
+});
+</script>
+{% endblock %}

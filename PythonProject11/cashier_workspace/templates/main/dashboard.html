@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Дашборд{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>📊 Дашборд аналитики</h2>
+            {% if user.is_staff %}
+            <a href="{% url 'main:generate_demo_sales' %}" class="btn btn-outline-warning" onclick="return confirm('Создать 10 демо-чеков за последнюю неделю?')">
+                🎲 Сгенерировать демо-продажи
+            </a>
+            {% endif %}
+        </div>
+
+        <!-- Сообщения -->
+        {% if messages %}
+        <div class="messages mb-3">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Статистика -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card text-white bg-primary">
+                    <div class="card-body">
+                        <h5 class="card-title">💰 Продажи за сегодня</h5>
+                        <h2>{{ today_total|default:0 }} руб.</h2>
+                        <p class="card-text">{{ today_count|default:0 }} чеков</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-success">
+                    <div class="card-body">
+                        <h5 class="card-title">📦 Всего товаров</h5>
+                        <h2>{{ total_products }}</h2>
+                        <p class="card-text">в системе</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-warning">
+                    <div class="card-body">
+                        <h5 class="card-title">⚠️ Низкие остатки</h5>
+                        <h2>{{ low_stock_count }}</h2>
+                        <p class="card-text">товаров</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-white bg-info">
+                    <div class="card-body">
+                        <h5 class="card-title">👥 Кассиры</h5>
+                        <h2>{{ cashiers_count }}</h2>
+                        <p class="card-text">активных</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Топ товаров -->
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>🔥 Топ-5 товаров</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if top_products %}
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Товар</th>
+                                        <th>Продано</th>
+                                        <th>Выручка</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for product in top_products %}
+                                    <tr>
+                                        <td>{{ product.product__name }}</td>
+                                        <td>{{ product.total_sold }} шт.</td>
+                                        <td>{{ product.total_revenue }} руб.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="text-center text-muted py-3">
+                            <p>Нет данных о продажах</p>
+                            {% if user.is_staff %}
+                            <a href="{% url 'main:generate_demo_sales' %}" class="btn btn-sm btn-outline-primary mt-2">
+                                Сгенерировать демо-данные
+                            </a>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Топ кассиров -->
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>👑 Топ-5 кассиров</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if cashier_stats %}
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Кассир</th>
+                                        <th>Продажи</th>
+                                        <th>Средний чек</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for cashier in cashier_stats %}
+                                    <tr>
+                                        <td>{{ cashier.cashier__full_name }}</td>
+                                        <td>{{ cashier.total_sales|default:0 }} руб.</td>
+                                        <td>{{ cashier.avg_receipt|default:0|floatformat:2 }} руб.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="text-center text-muted py-3">
+                            <p>Нет данных о кассирах</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- График продаж -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5>📈 Продажи за последние 7 дней</h5>
+            </div>
+            <div class="card-body">
+                {% if sales_data %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Сумма продаж</th>
+                                <th>Количество чеков</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for day in sales_data %}
+                            <tr>
+                                <td>{{ day.date }}</td>
+                                <td>{{ day.total|default:0 }} руб.</td>
+                                <td>{{ day.count|default:0 }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-3">
+                    <p>Нет данных о продажах за последние 7 дней</p>
+                    {% if user.is_staff %}
+                    <a href="{% url 'main:generate_demo_sales' %}" class="btn btn-primary mt-2">
+                        🎲 Сгенерировать демо-данные
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

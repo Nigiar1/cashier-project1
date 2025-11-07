@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+
+{% block title %}Управление возвратами{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>🔄 Управление возвратами</h2>
+
+        <!-- Сообщения -->
+        {% if messages %}
+        <div class="messages mb-3">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Форма оформления возврата -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>📝 Оформление возврата</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" action="{% url 'main:process_return' %}" id="return-form">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-md-3">
+                            <label class="form-label">Номер чека:</label>
+                            <select name="receipt_id" class="form-control" id="receipt-select" required>
+                                <option value="">Выберите чек</option>
+                                {% for receipt in receipts %}
+                                <option value="{{ receipt.id }}">Чек #{{ receipt.id }} от {{ receipt.created_at|date:"d.m.Y H:i" }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Товар:</label>
+                            <select name="product_id" class="form-control" id="product-select" required disabled>
+                                <option value="">Сначала выберите чек</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Количество:</label>
+                            <input type="number" name="quantity" class="form-control" id="quantity-input"
+                                   required min="1" value="1" disabled>
+                            <small class="form-text text-muted" id="max-quantity-text"></small>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Причина:</label>
+                            <select name="reason" class="form-control" required>
+                                <option value="DEFECTIVE">Бракованный</option>
+                                <option value="WRONG_SIZE">Не подошел размер</option>
+                                <option value="WRONG_COLOR">Не подошел цвет</option>
+                                <option value="OTHER">Другая</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="submit" class="btn btn-warning w-100" id="submit-btn" disabled>
+                                Оформить возврат
+                            </button>
+                        </div>
+                    </div>
+                    <div class="row mt-2">
+                        <div class="col-md-12">
+                            <label class="form-label">Описание (необязательно):</label>
+                            <textarea name="description" class="form-control" rows="2"
+                                      placeholder="Дополнительная информация о возврате"></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Список возвратов -->
+        <div class="card">
+            <div class="card-header">
+                <h5>📋 История возвратов</h5>
+            </div>
+            <div class="card-body">
+                {% if returns %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Чек</th>
+                                <th>Товар</th>
+                                <th>Кол-во</th>
+                                <th>Причина</th>
+                                <th>Кассир</th>
+                                <th>Описание</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for return in returns %}
+                            <tr>
+                                <td>{{ return.created_at|date:"d.m.Y H:i" }}</td>
+                                <td>#{{ return.receipt.id }}</td>
+                                <td>{{ return.product.name }}</td>
+                                <td>{{ return.quantity }} шт.</td>
+                                <td>
+                                    <span class="badge bg-warning">{{ return.get_reason_display }}</span>
+                                </td>
+                                <td>{{ return.cashier.full_name }}</td>
+                                <td>{{ return.description|default:"-" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-4">
+                    <p>Нет зарегистрированных возвратов</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const receiptSelect = document.getElementById('receipt-select');
+    const productSelect = document.getElementById('product-select');
+    const quantityInput = document.getElementById('quantity-input');
+    const maxQuantityText = document.getElementById('max-quantity-text');
+    const submitBtn = document.getElementById('submit-btn');
+
+    let currentProducts = [];
+
+    // Обработчик изменения выбора чека
+    receiptSelect.addEventListener('change', function() {
+        const receiptId = this.value;
+
+        if (!receiptId) {
+            // Сброс формы если чек не выбран
+            productSelect.innerHTML = '<option value="">Сначала выберите чек</option>';
+            productSelect.disabled = true;
+            quantityInput.disabled = true;
+            quantityInput.value = 1;
+            maxQuantityText.textContent = '';
+            submitBtn.disabled = true;
+            return;
+        }
+
+        // Загрузка товаров из выбранного чека
+        fetch(`/get-receipt-products/${receiptId}/`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentProducts = data.products;
+
+                    // Заполняем выпадающий список товаров
+                    productSelect.innerHTML = '<option value="">Выберите товар</option>';
+                    data.products.forEach(product => {
+                        const option = document.createElement('option');
+                        option.value = product.id;
+                        option.textContent = `${product.name} (макс: ${product.max_quantity} шт.)`;
+                        option.dataset.maxQuantity = product.max_quantity;
+                        productSelect.appendChild(option);
+                    });
+
+                    productSelect.disabled = false;
+                    quantityInput.disabled = true;
+                    submitBtn.disabled = true;
+                } else {
+                    alert('Ошибка при загрузке товаров: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Ошибка при загрузке товаров');
+            });
+    });
+
+    // Обработчик изменения выбора товара
+    productSelect.addEventListener('change', function() {
+        const selectedOption = this.options[this.selectedIndex];
+        const maxQuantity = selectedOption ? parseInt(selectedOption.dataset.maxQuantity) : 0;
+
+        if (this.value && maxQuantity > 0) {
+            quantityInput.disabled = false;
+            quantityInput.max = maxQuantity;
+            quantityInput.value = 1;
+            maxQuantityText.textContent = `Максимум: ${maxQuantity} шт.`;
+            submitBtn.disabled = false;
+        } else {
+            quantityInput.disabled = true;
+            quantityInput.value = 1;
+            maxQuantityText.textContent = '';
+            submitBtn.disabled = true;
+        }
+    });
+
+    // Валидация количества при вводе
+    quantityInput.addEventListener('input', function() {
+        const maxQuantity = parseInt(this.max);
+        const currentValue = parseInt(this.value);
+
+        if (currentValue > maxQuantity) {
+            this.value = maxQuantity;
+        }
+
+        if (currentValue < 1) {
+            this.value = 1;
+        }
+    });
+});
+</script>
+{% endblock %}

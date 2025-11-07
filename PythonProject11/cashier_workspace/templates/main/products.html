@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+
+{% block title %}Управление товарами{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>📦 Управление товарами</h2>
+
+        <!-- Сообщения -->
+        {% if messages %}
+        <div class="messages">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Кнопка заполнения тестовых данных -->
+        {% if user.is_staff %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>🛠️ Управление базой данных</h5>
+            </div>
+            <div class="card-body">
+                <a href="{% url 'main:fill_test_data' %}" class="btn btn-warning">
+                    📥 Заполнить тестовыми данными
+                </a>
+                <small class="text-muted d-block mt-2">
+                    Создаст тестовые товары, категории и пользователя cashier1 (пароль: 12345)
+                </small>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Форма добавления категории -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>📁 Добавить категорию</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-md-5">
+                            <label class="form-label">Название категории:</label>
+                            {{ category_form.name }}
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label">Описание:</label>
+                            {{ category_form.description }}
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="submit" name="add_category" class="btn btn-primary w-100">
+                                Добавить категорию
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Форма добавления товара -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>➕ Добавить новый товар</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-md-3">
+                            <label class="form-label">Наименование:</label>
+                            {{ form.name }}
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Закупочная цена:</label>
+                            {{ form.purchase_price }}
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Продажная цена:</label>
+                            {{ form.selling_price }}
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Категория:</label>
+                            {{ form.category }}
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Штрих-код:</label>
+                            {{ form.barcode }}
+                        </div>
+                        <div class="col-md-1 d-flex align-items-end">
+                            <button type="submit" name="add_product" class="btn btn-success w-100">
+                                Добавить
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Список товаров -->
+        <div class="card">
+            <div class="card-header">
+                <h5>📋 Список всех товаров</h5>
+            </div>
+            <div class="card-body">
+                {% if products %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Наименование</th>
+                                <th>Закупочная цена</th>
+                                <th>Продажная цена</th>
+                                <th>Остаток</th>
+                                <th>Категория</th>
+                                <th>Штрих-код</th>
+                                <th>Статус</th>
+                                {% if user.is_staff %}
+                                <th>Действия</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for product in products %}
+                            <tr>
+                                <td>{{ product.name }}</td>
+                                <td>{{ product.purchase_price }} руб.</td>
+                                <td>
+                                    {% with current_price=product.prices.first %}
+                                        {% if current_price %}
+                                            {{ current_price.selling_price }} руб.
+                                        {% else %}
+                                            <span class="text-danger">Не установлена</span>
+                                        {% endif %}
+                                    {% endwith %}
+                                </td>
+                                <td>
+                                    <span class="{% if product.stock.quantity == 0 %}text-danger{% elif product.stock.quantity < 10 %}text-warning{% endif %}">
+                                        {{ product.stock.quantity }} шт.
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if product.category %}
+                                        {{ product.category.name }}
+                                    {% else %}
+                                        <span class="text-muted">Не указана</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ product.barcode|default:"-" }}</td>
+                                <td>
+                                    {% if product.stock.quantity == 0 %}
+                                        <span class="badge bg-danger">Нет в наличии</span>
+                                    {% elif product.stock.quantity < 5 %}
+                                        <span class="badge bg-warning">Осталось мало</span>
+                                    {% elif product.stock.quantity < 10 %}
+                                        <span class="badge bg-info">Маленький остаток</span>
+                                    {% else %}
+                                        <span class="badge bg-success">В наличии</span>
+                                    {% endif %}
+                                </td>
+                                {% if user.is_staff %}
+                                <td>
+                                    <form method="post" action="{% url 'main:update_stock' product.id %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <div class="input-group input-group-sm" style="width: 120px;">
+                                            <input type="number" name="quantity" class="form-control" value="{{ product.stock.quantity }}" min="0">
+                                            <button type="submit" class="btn btn-outline-primary">📥</button>
+                                        </div>
+                                    </form>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <h5 class="text-muted">Нет товаров в базе данных</h5>
+                    <p class="text-muted">Добавьте товары через форму выше или заполните тестовыми данными</p>
+                    {% if user.is_staff %}
+                    <a href="{% url 'main:fill_test_data' %}" class="btn btn-primary mt-2">
+                        📥 Заполнить тестовыми данными
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
